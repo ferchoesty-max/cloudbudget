@@ -96,6 +96,31 @@ describe('CloudBudget API - Salud, CORS, Rate Limit y Seguridad', () => {
     expect(response.status).toBe(400)
     expect(response.body.error.message).toBe('Datos inválidos')
   })
+
+  it('GET /api/transactions rechaza rango de fechas invertido (from > to) con 400', async () => {
+    const response = await request(app)
+      .get('/api/transactions?from=2026-11-20&to=2026-11-05')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Datos inválidos')
+  })
+
+  it('DELETE /api/categories/:id rechaza identificadores no válidos', async () => {
+    const response = await request(app).delete('/api/categories/abc')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Identificador inválido')
+  })
+
+  it('DELETE /api/budgets/:id rechaza identificadores menores o iguales a cero', async () => {
+    const response = await request(app).delete('/api/budgets/0')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Identificador inválido')
+  })
+
+  it('DELETE /api/transactions/:id rechaza identificadores negativos', async () => {
+    const response = await request(app).delete('/api/transactions/-5')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Identificador inválido')
+  })
 })
 
 describe('CloudBudget Shared - Contratos, Presupuestos y CSV', () => {

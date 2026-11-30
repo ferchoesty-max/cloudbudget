@@ -34,6 +34,11 @@ function resolveMonth(raw: unknown): string {
   return parsed.success ? parsed.data : currentMonth()
 }
 
+function parseIdParam(raw: string | undefined): number | null {
+  const id = Number(raw)
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
 routes.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'cloudbudget-api' })
 })
@@ -65,6 +70,25 @@ routes.post('/categories', async (req, res, next) => {
       [user_id, name, type],
     )
     res.status(201).json({ data: rows[0] })
+  } catch (error) {
+    next(error)
+  }
+})
+
+routes.delete('/categories/:id', async (req, res, next) => {
+  const userId = resolveUserId(req)
+  const id = parseIdParam(req.params.id)
+  if (!id) {
+    res.status(400).json({ error: { message: 'Identificador inválido' } })
+    return
+  }
+  try {
+    const result = await pool.query('DELETE FROM categories WHERE id = $1 AND user_id = $2', [id, userId])
+    if (result.rowCount === 0) {
+      res.status(404).json({ error: { message: 'Categoría no encontrada para este usuario' } })
+      return
+    }
+    res.status(204).send()
   } catch (error) {
     next(error)
   }
@@ -140,8 +164,8 @@ routes.post('/transactions', async (req, res, next) => {
 
 routes.delete('/transactions/:id', async (req, res) => {
   const userId = resolveUserId(req)
-  const id = Number(req.params.id)
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = parseIdParam(req.params.id)
+  if (!id) {
     res.status(400).json({ error: { message: 'Identificador inválido' } })
     return
   }
@@ -222,6 +246,21 @@ routes.post('/budgets', async (req, res, next) => {
   } catch (error) {
     next(error)
   }
+})
+
+routes.delete('/budgets/:id', async (req, res) => {
+  const userId = resolveUserId(req)
+  const id = parseIdParam(req.params.id)
+  if (!id) {
+    res.status(400).json({ error: { message: 'Identificador inválido' } })
+    return
+  }
+  const result = await pool.query('DELETE FROM budgets WHERE id = $1 AND user_id = $2', [id, userId])
+  if (result.rowCount === 0) {
+    res.status(404).json({ error: { message: 'Presupuesto no encontrado para este usuario' } })
+    return
+  }
+  res.status(204).send()
 })
 
 routes.get('/reports/monthly', async (req, res) => {

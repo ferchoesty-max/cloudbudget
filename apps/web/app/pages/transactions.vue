@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { CategoryType } from '@cloudbudget/shared'
+import {
+  summarizeTransactions,
+  transactionsToCsv,
+  type CategoryType,
+} from '@cloudbudget/shared'
 
 const store = useBudgetStore()
 const api = useCloudBudgetApi()
@@ -31,6 +35,10 @@ const errorMessage = ref('')
 
 const filteredCategories = computed(() =>
   store.categories.filter((c) => c.type === form.type),
+)
+
+const filteredSummary = computed(() =>
+  summarizeTransactions(store.transactions),
 )
 
 watch(
@@ -85,6 +93,7 @@ async function save() {
 }
 
 async function remove(id: number) {
+  if (!confirm('¿Eliminar este movimiento?')) return
   errorMessage.value = ''
   notice.value = ''
   try {
@@ -94,6 +103,17 @@ async function remove(id: number) {
   } catch (error) {
     errorMessage.value = readableError(error)
   }
+}
+
+function exportCsv() {
+  const csv = transactionsToCsv(store.transactions)
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `cloudbudget-movimientos-${store.selectedMonth}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
 }
 </script>
 
@@ -107,7 +127,7 @@ async function remove(id: number) {
         Ingresos y gastos
       </h1>
       <p class="mt-2 text-sm text-slate-500">
-        Captura cada movimiento con precisión decimal y filtra por fecha o categoría.
+        Captura cada movimiento con precisión decimal, filtra por fecha o categoría y exporta a CSV.
       </p>
     </div>
 
@@ -220,10 +240,25 @@ async function remove(id: number) {
     </section>
 
     <section class="card overflow-hidden p-0">
-      <div class="border-b border-slate-200 p-5">
-        <h2 class="font-bold">
-          Historial de movimientos ({{ store.transactions.length }})
-        </h2>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5">
+        <div>
+          <h2 class="font-bold">
+            Historial de movimientos ({{ filteredSummary.count }})
+          </h2>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Ingresos: <strong class="text-emerald-600">{{ formatCurrency(filteredSummary.income) }}</strong>
+            · Gastos: <strong class="text-rose-600">{{ formatCurrency(filteredSummary.expense) }}</strong>
+            · Neto: <strong class="text-slate-800">{{ formatCurrency(filteredSummary.balance) }}</strong>
+          </p>
+        </div>
+        <button
+          type="button"
+          class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          :disabled="store.transactions.length === 0"
+          @click="exportCsv"
+        >
+          Exportar CSV
+        </button>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full">

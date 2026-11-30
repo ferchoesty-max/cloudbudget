@@ -34,6 +34,19 @@ async function save() {
     saving.value = false
   }
 }
+
+async function remove(id: number, name: string) {
+  if (!confirm(`¿Eliminar la categoría "${name}"?`)) return
+  notice.value = ''
+  errorMessage.value = ''
+  try {
+    await api.deleteCategory(store.activeUserId, id)
+    notice.value = 'Categoría eliminada.'
+    await store.loadCategories()
+  } catch (error) {
+    errorMessage.value = readableError(error)
+  }
+}
 </script>
 
 <template>
@@ -99,6 +112,7 @@ async function save() {
               <th class="table-cell">ID</th>
               <th class="table-cell">Nombre</th>
               <th class="table-cell">Tipo</th>
+              <th class="table-cell text-right">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -112,6 +126,15 @@ async function save() {
                 >
                   {{ cat.type === 'income' ? 'Ingreso' : 'Gasto' }}
                 </span>
+              </td>
+              <td class="table-cell text-right">
+                <button
+                  type="button"
+                  class="text-xs font-semibold text-rose-600 hover:underline"
+                  @click="remove(cat.id, cat.name)"
+                >
+                  Eliminar
+                </button>
               </td>
             </tr>
           </tbody>

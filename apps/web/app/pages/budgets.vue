@@ -52,6 +52,19 @@ function editBudget(categoryId: number, currentLimit: number) {
   form.limit_amount = String(currentLimit)
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
+
+async function removeBudget(budgetId: number, categoryName: string) {
+  if (!confirm(`¿Eliminar el presupuesto de "${categoryName}" (${store.selectedMonth})?`)) return
+  notice.value = ''
+  errorMessage.value = ''
+  try {
+    await api.deleteBudget(store.activeUserId, budgetId)
+    notice.value = 'Presupuesto eliminado.'
+    await store.loadMonthlyReport()
+  } catch (error) {
+    errorMessage.value = readableError(error)
+  }
+}
 </script>
 
 <template>
@@ -109,56 +122,21 @@ function editBudget(categoryId: number, currentLimit: number) {
       </form>
     </section>
 
-    <section class="card overflow-hidden p-0">
-      <div class="border-b border-slate-200 p-5">
-        <h2 class="font-bold">
-          Estado de presupuestos ({{ store.report?.budgets.length ?? 0 }})
-        </h2>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full">
-          <thead class="table-head">
-            <tr>
-              <th class="table-cell">Categoría</th>
-              <th class="table-cell text-right">Presupuesto</th>
-              <th class="table-cell text-right">Gastado en {{ store.selectedMonth }}</th>
-              <th class="table-cell text-right">Restante</th>
-              <th class="table-cell text-right">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="b in store.report?.budgets ?? []"
-              :key="b.id"
-              class="border-t border-slate-100"
-            >
-              <td class="table-cell font-semibold">{{ b.category_name }}</td>
-              <td class="table-cell text-right font-medium">{{ formatCurrency(b.limit_amount) }}</td>
-              <td class="table-cell text-right text-rose-600 font-medium">
-                {{ formatCurrency(b.spent_amount) }}
-              </td>
-              <td
-                class="table-cell text-right font-bold"
-                :class="b.remaining_amount >= 0 ? 'text-emerald-600' : 'text-rose-600'"
-              >
-                {{ formatCurrency(b.remaining_amount) }}
-              </td>
-              <td class="table-cell text-right">
-                <button
-                  type="button"
-                  class="text-xs font-semibold text-emerald-600 hover:underline"
-                  @click="editBudget(b.category_id, b.limit_amount)"
-                >
-                  Ajustar tope
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="!store.report?.budgets.length" class="p-5 text-sm text-slate-500">
-          No hay presupuestos configurados para este mes.
-        </p>
-      </div>
+    <section class="card space-y-4">
+      <h2 class="font-bold">
+        Estado de presupuestos ({{ store.report?.budgets.length ?? 0 }})
+      </h2>
+      <p v-if="!store.report?.budgets.length" class="text-sm text-slate-500">
+        No hay presupuestos configurados para este mes.
+      </p>
+      <BudgetProgressRow
+        v-for="b in store.report?.budgets ?? []"
+        :key="b.id"
+        :budget="b"
+        :show-actions="true"
+        @edit="editBudget"
+        @delete="removeBudget"
+      />
     </section>
   </div>
 </template>

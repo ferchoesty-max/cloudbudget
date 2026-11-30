@@ -31,6 +31,11 @@ export function useCloudBudgetApi() {
     getCategories: (userId: number) => call<Category[]>(`/categories?user_id=${userId}`, 'GET', undefined, userId),
     createCategory: (userId: number, data: { name: string; type: CategoryType }) =>
       call<Category>('/categories', 'POST', { ...data, user_id: userId }, userId),
+    deleteCategory: (userId: number, id: number) =>
+      $fetch<void>(`${apiBase}/api/categories/${id}?user_id=${userId}`, {
+        method: 'DELETE',
+        headers: { 'x-user-id': String(userId) },
+      }),
     getTransactions: (
       userId: number,
       filters?: { category_id?: string; type?: string; from?: string; to?: string },
@@ -63,6 +68,11 @@ export function useCloudBudgetApi() {
       userId: number,
       data: { category_id: number; month: string; limit_amount: number },
     ) => call<BudgetItem>('/budgets', 'POST', { ...data, user_id: userId }, userId),
+    deleteBudget: (userId: number, id: number) =>
+      $fetch<void>(`${apiBase}/api/budgets/${id}?user_id=${userId}`, {
+        method: 'DELETE',
+        headers: { 'x-user-id': String(userId) },
+      }),
     getMonthlyReport: (userId: number, month: string) =>
       call<MonthlyReport>(`/reports/monthly?user_id=${userId}&month=${month}`, 'GET', undefined, userId),
   }

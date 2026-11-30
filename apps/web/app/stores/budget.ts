@@ -1,13 +1,12 @@
 import { defineStore } from 'pinia'
-import type { Category, MonthlyReport, TransactionItem, User } from '@cloudbudget/shared'
+import { currentMonth, type Category, type MonthlyReport, type TransactionItem, type User } from '@cloudbudget/shared'
 
 export const useBudgetStore = defineStore('budget', () => {
   const api = useCloudBudgetApi()
 
   const users = ref<User[]>([])
-  const firstUser = users.value[0]
   const activeUserId = ref<number>(1)
-  const selectedMonth = ref<string>('2026-11')
+  const selectedMonth = ref<string>(currentMonth())
   const categories = ref<Category[]>([])
   const transactions = ref<TransactionItem[]>([])
   const report = ref<MonthlyReport | null>(null)
@@ -17,6 +16,7 @@ export const useBudgetStore = defineStore('budget', () => {
   async function loadUsers() {
     try {
       users.value = await api.getUsers()
+      const firstUser = users.value[0]
       if (firstUser && !users.value.some((u) => u.id === activeUserId.value)) {
         activeUserId.value = firstUser.id
       }

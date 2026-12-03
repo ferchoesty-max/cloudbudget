@@ -25,53 +25,82 @@ const status = computed(() =>
 
 const statusStyle = computed(() => {
   if (status.value === 'exceeded') {
-    return { bar: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700', label: 'Excedido' }
+    return {
+      bar: 'bg-[#FF4267]',
+      badge: 'bg-[#FFF0F3] text-[#FF4267]',
+      iconBg: 'bg-[#FFF0F3] text-[#FF4267]',
+      label: 'Excedido',
+    }
   }
   if (status.value === 'warning') {
-    return { bar: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700', label: 'Cerca del tope' }
+    return {
+      bar: 'bg-[#FFAF2A]',
+      badge: 'bg-[#FFF8EB] text-[#B96B00]',
+      iconBg: 'bg-[#FFF8EB] text-[#B96B00]',
+      label: 'Cerca del tope',
+    }
   }
-  return { bar: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700', label: 'En rango' }
+  return {
+    bar: 'bg-[#52D5BA]',
+    badge: 'bg-[#ECFBF7] text-[#0F8F74]',
+    iconBg: 'bg-[#F2F1F9] text-[#3629B7]',
+    label: 'En rango',
+  }
 })
 </script>
 
 <template>
-  <div class="space-y-1.5 pt-2">
-    <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-      <div class="flex items-center gap-2">
-        <span class="font-semibold">{{ budget.category_name }}</span>
-        <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="statusStyle.badge">
-          {{ statusStyle.label }} ({{ percent }}%)
+  <div class="rounded-[18px] border border-[#F2F1F9] bg-[#F7F7FC]/65 p-4 transition hover:bg-white hover:shadow-[0_4px_20px_rgba(54,41,183,0.06)]">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span
+          class="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
+          :class="statusStyle.iconBg"
+          aria-hidden="true"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M16.5 7.5a4.5 4.5 0 0 0-9 0c0 2.485 2 3.5 4.5 4.25S16.5 13.5 16.5 16a4.5 4.5 0 0 1-9 0" />
+          </svg>
         </span>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-semibold text-[#343434]">{{ budget.category_name }}</span>
+            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" :class="statusStyle.badge">
+              {{ statusStyle.label }} ({{ percent }}%)
+            </span>
+          </div>
+          <p class="amount-num mt-0.5 text-xs text-[#6E6E80]">
+            Gastado: <strong class="text-[#343434]">{{ formatCurrency(budget.spent_amount) }}</strong>
+            de {{ formatCurrency(budget.limit_amount) }}
+            · Restante:
+            <strong :class="budget.remaining_amount >= 0 ? 'text-[#0F8F74]' : 'text-[#FF4267]'">
+              {{ formatCurrency(budget.remaining_amount) }}
+            </strong>
+          </p>
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="text-xs font-medium text-slate-600">
-          Gastado: <strong>{{ formatCurrency(budget.spent_amount) }}</strong> de {{ formatCurrency(budget.limit_amount) }}
-          · Restante:
-          <strong :class="budget.remaining_amount >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-            {{ formatCurrency(budget.remaining_amount) }}
-          </strong>
-        </span>
-        <template v-if="showActions">
-          <button
-            type="button"
-            class="text-xs font-semibold text-emerald-600 hover:underline"
-            @click="emit('edit', budget.category_id, budget.limit_amount)"
-          >
-            Ajustar
-          </button>
-          <button
-            type="button"
-            class="text-xs font-semibold text-rose-600 hover:underline"
-            @click="emit('delete', budget.id, budget.category_name)"
-          >
-            Eliminar
-          </button>
-        </template>
+
+      <div v-if="showActions" class="flex items-center gap-2">
+        <button
+          type="button"
+          class="rounded-[10px] bg-[#F2F1F9] px-3 py-1.5 text-xs font-semibold text-[#3629B7] transition hover:bg-[#E5E2F8]"
+          @click="emit('edit', budget.category_id, budget.limit_amount)"
+        >
+          Ajustar
+        </button>
+        <button
+          type="button"
+          class="rounded-[10px] bg-[#FFF0F3] px-3 py-1.5 text-xs font-semibold text-[#FF4267] transition hover:bg-[#FFE0E7]"
+          @click="emit('delete', budget.id, budget.category_name)"
+        >
+          Eliminar
+        </button>
       </div>
     </div>
-    <div class="h-3 overflow-hidden rounded-full bg-slate-100">
+
+    <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-[#E8E6F6]">
       <div
-        class="h-full rounded-full transition-all"
+        class="h-full rounded-full transition-all duration-300"
         :class="statusStyle.bar"
         :style="{ width: `${percent}%` }"
       />

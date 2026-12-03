@@ -4,15 +4,23 @@ import {
   budgetSchema,
   categorySchema,
   currentMonth,
+  loginSchema,
   monthQuerySchema,
+  registerSchema,
   transactionFilterSchema,
   transactionSchema,
 } from '@cloudbudget/shared'
+import { extractBearerToken, hashPassword, signToken, verifyPassword, verifyToken } from './auth.js'
 import { pool } from './db.js'
 
 export const routes = Router()
 
 export function resolveUserId(req: Request): number {
+  const bearer = extractBearerToken(req)
+  if (bearer) {
+    const payload = verifyToken(bearer)
+    if (payload) return payload.sub
+  }
   const raw = req.query.user_id ?? req.headers['x-user-id'] ?? req.body?.user_id ?? 1
   const id = Number(raw)
   return Number.isInteger(id) && id > 0 ? id : 1
@@ -46,6 +54,113 @@ function parseIdParam(raw: string | undefined): number | null {
 
 routes.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'cloudbudget-api' })
+})
+
+routes.post('/auth/register', async (req, res, next) => {
+  const parsed = registerSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json(invalidResponse(parsed.error.issues))
+    return
+  }
+
+  try {
+    const { full_name, email, password } = parsed.data
+    const existing = await pool.query('SELECT id FROM users WHERE LOWER(email) = $1', [email])
+    if ((existing.rowCount ?? 0) > 0) {
+      res.status(409).json({ error: { message: 'Ya existe una cuenta registrada con ese correo' } })
+      return
+    }
+
+    const passwordHash = hashPassword(password)
+    const { rows } = await pool.query<{ id: number; full_name: string; email: string }>(
+      `INSERT INTO users (full_name, email, password_hash)
+       VALUES ($1, $2, $3)
+       RETURNING id, full_name, email`,
+      [full_name, email, passwordHash],
+    )
+    const user = rows[0]
+    if (!user) {
+      res.status(500).json({ error: { message: 'No se pudo crear el usuario' } })
+      return
+    }
+
+    // Categorías iniciales para que el usuario nuevo pueda capturar movimientos de inmediato
+    await pool.query(
+      `INSERT INTO categories (user_id, name, type)
+       VALUES ($1, 'Ingreso general', 'income'),
+              ($1, 'Alimentación', 'expense'),
+              ($1, 'Transporte', 'expense')
+       ON CONFLICT (user_id, name, type) DO NOTHING`,
+      [user.id],
+    )
+
+    const token = signToken(user)
+    res.status(201).json({ data: { token, user } })
+  } catch (error) {
+    next(error)
+  }
+})
+
+routes.post('/auth/login', async (req, res, next) => {
+  const parsed = loginSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json(invalidResponse(parsed.error.issues))
+    return
+  }
+
+  try {
+    const { email, password } = parsed.data
+    const { rows } = await pool.query<{
+      id: number
+      full_name: string
+      email: string
+      password_hash: string | null
+    }>(
+      'SELECT id, full_name, email, password_hash FROM users WHERE LOWER(email) = $1',
+      [email],
+    )
+
+    const record = rows[0]
+    if (!record || !verifyPassword(password, record.password_hash)) {
+      res.status(401).json({ error: { message: 'Correo o contraseña incorrectos' } })
+      return
+    }
+
+    const user = { id: record.id, full_name: record.full_name, email: record.email }
+    const token = signToken(user)
+    res.json({ data: { token, user } })
+  } catch (error) {
+    next(error)
+  }
+})
+
+routes.get('/auth/me', async (req, res, next) => {
+  const token = extractBearerToken(req)
+  if (!token) {
+    res.status(401).json({ error: { message: 'Sesión no iniciada' } })
+    return
+  }
+
+  const payload = verifyToken(token)
+  if (!payload) {
+    res.status(401).json({ error: { message: 'Token inválido o expirado' } })
+    return
+  }
+
+  try {
+    const { rows } = await pool.query<{ id: number; full_name: string; email: string }>(
+      'SELECT id, full_name, email FROM users WHERE id = $1',
+      [payload.sub],
+    )
+    const user = rows[0]
+    if (!user) {
+      res.status(401).json({ error: { message: 'Usuario no encontrado' } })
+      return
+    }
+    res.json({ data: user })
+  } catch (error) {
+    next(error)
+  }
 })
 
 routes.get('/users', async (_req, res) => {

@@ -25,10 +25,26 @@ export const budgetSchema = z.object({
   limit_amount: z.coerce.number().positive('El presupuesto debe ser mayor a 0').max(999999999.99),
 })
 
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Ingresa un correo electrónico válido'),
+  password: z.string().min(6, 'La contraseña requiere al menos 6 caracteres').max(100),
+})
+
+export const registerSchema = z.object({
+  full_name: z.string().trim().min(2, 'El nombre requiere al menos 2 caracteres').max(120),
+  email: z.string().trim().toLowerCase().email('Ingresa un correo electrónico válido').max(180),
+  password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres').max(100),
+})
+
 export interface User {
   id: number
   full_name: string
   email: string
+}
+
+export interface AuthResponse {
+  token: string
+  user: User
 }
 
 export interface Category {

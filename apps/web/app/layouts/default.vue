@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 const store = useBudgetStore()
+const authStore = useAuthStore()
 
 const navigation = [
   { to: '/', title: 'Dashboard', key: 'home' },
@@ -9,12 +10,12 @@ const navigation = [
   { to: '/budgets', title: 'Presupuestos', key: 'budgets' },
 ] as const
 
-const activeUser = computed(() =>
-  store.users.find((u) => u.id === store.activeUserId) ?? null,
+const activeUserName = computed(() =>
+  authStore.user?.full_name ?? 'Usuario CloudBudget',
 )
 
-const activeUserName = computed(() =>
-  activeUser.value?.full_name ?? 'Daniel Tolentino',
+const activeUserEmail = computed(() =>
+  authStore.user?.email ?? '',
 )
 
 const userInitials = computed(() => {
@@ -25,11 +26,7 @@ const userInitials = computed(() => {
     .join('') || 'CB'
 })
 
-onMounted(() => {
-  store.loadUsers()
-})
-
-async function onUserChange() {
+async function onMonthChange() {
   await store.refreshAll()
   if (route.path === '/' || route.path === '/budgets') {
     try {
@@ -64,35 +61,32 @@ async function onUserChange() {
           </span>
         </NuxtLink>
 
-        <!-- Selector de usuario activo -->
+        <!-- Tarjeta del usuario autenticado -->
         <div class="mb-7 rounded-[20px] border border-white/15 bg-white/10 p-4 backdrop-blur-xs">
-          <div class="mb-3 flex items-center gap-3">
+          <div class="flex items-center gap-3">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-[#3629B7] shadow-sm">
               {{ userInitials }}
             </span>
             <div class="min-w-0">
-              <p class="text-[11px] font-medium uppercase tracking-wider text-white/70">
-                Usuario activo
-              </p>
               <p class="truncate text-sm font-semibold text-white">
                 {{ activeUserName }}
               </p>
+              <p class="truncate text-[11px] text-white/75">
+                {{ activeUserEmail }}
+              </p>
             </div>
           </div>
-          <label class="sr-only" for="desktop-user-select">Seleccionar usuario activo</label>
-          <select
-            id="desktop-user-select"
-            v-model.number="store.activeUserId"
-            class="w-full rounded-[12px] border border-white/25 bg-[#281C9D] px-3 py-2 text-xs font-medium text-white outline-none transition focus:border-white"
-            @change="onUserChange"
+
+          <button
+            type="button"
+            class="mt-3.5 flex w-full items-center justify-center gap-2 rounded-[12px] border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+            @click="authStore.logout()"
           >
-            <option v-for="u in store.users" :key="u.id" :value="u.id">
-              {{ u.full_name }}
-            </option>
-            <option v-if="store.users.length === 0" :value="1">
-              Daniel Tolentino (Demo)
-            </option>
-          </select>
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" />
+            </svg>
+            Cerrar sesión
+          </button>
         </div>
 
         <nav class="flex flex-col gap-1.5" aria-label="Navegación principal">
@@ -153,29 +147,13 @@ async function onUserChange() {
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
-            <!-- Selector de usuario rápido en móvil/tablet -->
-            <label class="sr-only" for="mobile-user-select">Usuario activo</label>
-            <select
-              id="mobile-user-select"
-              v-model.number="store.activeUserId"
-              class="rounded-[12px] border border-[#E0E0E0] bg-[#F2F1F9] px-2.5 py-1.5 text-xs font-semibold text-[#3629B7] outline-none focus:border-[#3629B7] lg:hidden"
-              @change="onUserChange"
-            >
-              <option v-for="u in store.users" :key="u.id" :value="u.id">
-                {{ u.full_name }}
-              </option>
-              <option v-if="store.users.length === 0" :value="1">
-                Daniel Tolentino (Demo)
-              </option>
-            </select>
-
             <label class="inline-flex items-center gap-2 rounded-[14px] bg-[#F2F1F9] px-3 py-1.5 text-xs font-semibold text-[#3629B7]">
               <span class="hidden sm:inline">Mes activo:</span>
               <input
                 v-model="store.selectedMonth"
                 type="month"
                 class="bg-transparent font-semibold text-[#281C9D] outline-none"
-                @change="onUserChange"
+                @change="onMonthChange"
               >
             </label>
 
@@ -183,6 +161,14 @@ async function onUserChange() {
               <span class="h-2 w-2 rounded-full bg-[#52D5BA]" aria-hidden="true" />
               En línea
             </span>
+
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-[12px] bg-[#FFF0F3] px-3 py-1.5 text-xs font-semibold text-[#FF4267] transition hover:bg-[#FFE0E7] lg:hidden"
+              @click="authStore.logout()"
+            >
+              Salir
+            </button>
           </div>
         </div>
       </header>

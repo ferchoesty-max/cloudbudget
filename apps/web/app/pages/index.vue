@@ -2,11 +2,14 @@
 import { budgetUsagePercent } from '@cloudbudget/shared'
 
 const store = useBudgetStore()
+const authStore = useAuthStore()
 const loading = ref(true)
 const errorMessage = ref('')
 
 const activeUserName = computed(() =>
-  store.users.find((u) => u.id === store.activeUserId)?.full_name ?? 'Daniel Tolentino',
+  authStore.user?.full_name
+  ?? store.users.find((u) => u.id === store.activeUserId)?.full_name
+  ?? 'Usuario CloudBudget',
 )
 
 const recentTransactions = computed(() => store.transactions.slice(0, 5))

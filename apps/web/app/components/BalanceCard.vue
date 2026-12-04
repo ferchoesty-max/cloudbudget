@@ -59,7 +59,7 @@ const cardTail = computed(() => String(props.userId || 1).padStart(4, '0'))
 
         <div class="space-y-1">
           <p class="text-xs font-medium text-white/80">
-            Cartera mensual · PostgreSQL
+            Cartera mensual
           </p>
           <p class="flex items-center gap-3 font-mono text-sm tracking-widest text-white/90">
             <span>4756</span>

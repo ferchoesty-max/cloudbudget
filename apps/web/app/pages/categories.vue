@@ -95,7 +95,7 @@ async function remove(id: number, name: string) {
         </div>
       </div>
 
-      <form class="grid gap-4 md:grid-cols-[1fr_200px_auto] md:items-end" @submit.prevent="save">
+      <form class="grid gap-4 md:grid-cols-[1fr_auto] md:items-end" @submit.prevent="save">
         <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Nombre de la categoría
           <input
@@ -106,13 +106,6 @@ async function remove(id: number, name: string) {
             maxlength="80"
             placeholder="Ej. Comida, Renta, Beca..."
           >
-        </label>
-        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
-          Tipo
-          <select v-model="form.type" class="form-control mt-2" required>
-            <option value="expense">Gasto</option>
-            <option value="income">Ingreso</option>
-          </select>
         </label>
         <button class="btn-primary" type="submit" :disabled="saving">
           {{ saving ? 'Guardando...' : 'Agregar categoría' }}
@@ -125,9 +118,6 @@ async function remove(id: number, name: string) {
         <h2 class="text-lg font-bold text-[#343434]">
           Categorías del usuario ({{ store.categories.length }})
         </h2>
-        <span class="rounded-full bg-[#F2F1F9] px-3 py-1 text-xs font-semibold text-[#3629B7]">
-          PostgreSQL · UNIQUE por usuario
-        </span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full">

@@ -19,7 +19,7 @@
       <div class="max-w-md space-y-6">
         <span class="inline-flex items-center gap-2 rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-semibold text-[#52D5BA] ring-1 ring-white/20">
           <span class="h-2 w-2 rounded-full bg-[#52D5BA]" aria-hidden="true" />
-          Sincronizado con PostgreSQL · Render + Netlify
+          Control financiero personal
         </span>
 
         <h1 class="text-4xl font-bold leading-tight tracking-tight text-white">
@@ -27,7 +27,7 @@
         </h1>
 
         <p class="text-sm leading-relaxed text-white/80">
-          Cada cuenta tiene sus propias categorías, movimientos con precisión decimal <code class="rounded bg-white/15 px-1.5 py-0.5 text-xs">NUMERIC(12,2)</code> y semáforo mensual de presupuestos.
+          Cada cuenta tiene sus propias categorías, movimientos detallados y seguimiento mensual de presupuestos.
         </p>
 
         <!-- Vista previa decorativa estilo iBank Card -->
@@ -35,7 +35,7 @@
           <div class="flex items-center justify-between">
             <div>
               <p class="text-[11px] uppercase tracking-wider text-white/70">Sesión protegida</p>
-              <p class="mt-1 text-lg font-bold text-white">JWT HS256 + scrypt</p>
+              <p class="mt-1 text-lg font-bold text-white">Acceso privado y seguro</p>
             </div>
             <span class="grid h-10 w-10 place-items-center rounded-[14px] bg-[#52D5BA] text-[#0E594A]">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -45,14 +45,14 @@
             </span>
           </div>
           <div class="mt-4 flex flex-wrap gap-2 text-xs text-white/85">
-            <span class="rounded-full bg-white/15 px-3 py-1">Aislamiento por usuario</span>
+            <span class="rounded-full bg-white/15 px-3 py-1">Cuentas personales</span>
             <span class="rounded-full bg-white/15 px-3 py-1">Exportación CSV</span>
           </div>
         </div>
       </div>
 
       <p class="text-xs text-white/65">
-        Proyecto 09 · Cómputo en la Nube · Universidad de Guanajuato (DICIS)
+        CloudBudget · Finanzas personales
       </p>
     </section>
 

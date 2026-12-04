@@ -82,7 +82,7 @@ onMounted(load)
           Dashboard mensual
         </h1>
         <p class="mt-1.5 text-sm text-[#6E6E80]">
-          Totales y saldo calculados en tiempo real desde los movimientos persistidos en PostgreSQL.
+          Totales y saldo calculados en tiempo real a partir de tus movimientos.
         </p>
       </div>
       <button class="btn-primary" type="button" :disabled="loading" @click="load">
@@ -131,7 +131,7 @@ onMounted(load)
           </span>
         </div>
 
-        <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <NuxtLink
             to="/transactions"
             class="card-interactive flex flex-col items-center justify-center gap-2.5 rounded-[20px] border border-[#F2F1F9] bg-[#F7F7FC] p-4 text-center"
@@ -167,21 +167,6 @@ onMounted(load)
             </span>
             <span class="text-xs font-semibold text-[#343434]">Categorías</span>
           </NuxtLink>
-
-          <button
-            type="button"
-            class="card-interactive flex flex-col items-center justify-center gap-2.5 rounded-[20px] border border-[#F2F1F9] bg-[#F7F7FC] p-4 text-center"
-            :disabled="loading"
-            @click="load"
-          >
-            <span class="grid h-12 w-12 place-items-center rounded-[16px] bg-[#52D5BA] text-[#0E594A] shadow-[0_6px_16px_rgba(82,213,186,0.25)]">
-              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="m7 14 4-4 4 3 5-6" />
-              </svg>
-            </span>
-            <span class="text-xs font-semibold text-[#343434]">Recalcular</span>
-          </button>
         </div>
       </div>
     </section>
@@ -316,39 +301,7 @@ onMounted(load)
             </li>
           </ul>
         </div>
-
-        <NuxtLink to="/transactions" class="btn-secondary w-full">
-          Registrar o exportar movimientos
-        </NuxtLink>
       </section>
-    </div>
-
-    <!-- Banner inferior de arquitectura -->
-    <div class="rounded-[24px] bg-gradient-to-r from-[#281C9D] to-[#3629B7] p-6 text-white shadow-[0_10px_30px_rgba(40,28,157,0.22)]">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 class="text-lg font-bold text-white sm:text-xl">
-            Arquitectura CloudBudget activa
-          </h2>
-          <p class="mt-1 text-sm text-white/80">
-            Nuxt 4 + Pinia (Netlify) → Express 5 Docker (Render) → PostgreSQL NUMERIC(12,2)
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-3">
-          <NuxtLink
-            to="/transactions"
-            class="rounded-[15px] bg-white px-4 py-2.5 text-sm font-semibold text-[#3629B7] shadow-sm transition hover:bg-[#F2F1F9]"
-          >
-            Registrar movimiento →
-          </NuxtLink>
-          <NuxtLink
-            to="/budgets"
-            class="rounded-[15px] border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
-          >
-            Ajustar presupuestos
-          </NuxtLink>
-        </div>
-      </div>
     </div>
   </div>
 </template>

@@ -262,7 +262,7 @@ async function submit() {
           class="mt-0.5 h-4 w-4 rounded border-[#CACACA] accent-[#3629B7]"
         >
         <span>
-          Acepto usar CloudBudget bajo las políticas del proyecto académico DICIS UG.
+          Acepto los términos de uso y privacidad de CloudBudget.
         </span>
       </label>
 

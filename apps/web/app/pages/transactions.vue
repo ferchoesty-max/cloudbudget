@@ -83,7 +83,7 @@ async function save() {
     })
     form.amount = ''
     form.description = ''
-    notice.value = 'Movimiento registrado en PostgreSQL.'
+    notice.value = 'Movimiento registrado correctamente.'
     await applyFilters()
   } catch (error) {
     errorMessage.value = readableError(error)
@@ -166,15 +166,7 @@ function exportCsv() {
         </div>
       </div>
 
-      <form class="grid gap-4 md:grid-cols-2 lg:grid-cols-6 md:items-end" @submit.prevent="save">
-        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
-          Tipo
-          <select v-model="form.type" class="form-control mt-2" required>
-            <option value="expense">Gasto</option>
-            <option value="income">Ingreso</option>
-          </select>
-        </label>
-
+      <form class="grid gap-4 md:grid-cols-2 lg:grid-cols-5 md:items-end" @submit.prevent="save">
         <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Categoría
           <select v-model="form.category_id" class="form-control mt-2" required>

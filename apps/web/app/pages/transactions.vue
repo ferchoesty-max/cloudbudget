@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { CategoryType } from '@cloudbudget/shared'
+import {
+  summarizeTransactions,
+  transactionsToCsv,
+  type CategoryType,
+} from '@cloudbudget/shared'
 
 const store = useBudgetStore()
 const api = useCloudBudgetApi()
@@ -31,6 +35,10 @@ const errorMessage = ref('')
 
 const filteredCategories = computed(() =>
   store.categories.filter((c) => c.type === form.type),
+)
+
+const filteredSummary = computed(() =>
+  summarizeTransactions(store.transactions),
 )
 
 watch(
@@ -85,6 +93,7 @@ async function save() {
 }
 
 async function remove(id: number) {
+  if (!confirm('¿Eliminar este movimiento?')) return
   errorMessage.value = ''
   notice.value = ''
   try {
@@ -95,35 +104,70 @@ async function remove(id: number) {
     errorMessage.value = readableError(error)
   }
 }
+
+function exportCsv() {
+  const csv = transactionsToCsv(store.transactions)
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `cloudbudget-movimientos-${store.selectedMonth}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+}
 </script>
 
 <template>
   <div class="space-y-6">
-    <div>
-      <p class="text-sm font-semibold text-emerald-600">
-        Registro financiero
-      </p>
-      <h1 class="mt-1 text-3xl font-extrabold tracking-tight">
-        Ingresos y gastos
-      </h1>
-      <p class="mt-2 text-sm text-slate-500">
-        Captura cada movimiento con precisión decimal y filtra por fecha o categoría.
-      </p>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#3629B7]">
+          Registro financiero
+        </p>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight text-[#343434] sm:text-3xl">
+          Ingresos y gastos
+        </h1>
+        <p class="mt-1.5 text-sm text-[#6E6E80]">
+          Captura cada movimiento con precisión decimal, filtra por fecha o categoría y exporta a CSV.
+        </p>
+      </div>
     </div>
 
-    <p v-if="errorMessage" role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+    <p v-if="errorMessage" role="alert" class="rounded-[18px] border border-[#FFD6DF] bg-[#FFF0F3] p-4 text-sm font-medium text-[#FF4267]">
       {{ errorMessage }}
     </p>
-    <p v-if="notice" role="status" class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">
+    <p v-if="notice" role="status" class="rounded-[18px] border border-[#C6F4E9] bg-[#ECFBF7] p-4 text-sm font-medium text-[#0F8F74]">
       {{ notice }}
     </p>
 
-    <section class="card">
-      <h2 class="mb-4 text-lg font-bold">
-        Registrar nuevo movimiento
-      </h2>
+    <!-- Formulario con selector segmentado estilo iBank Account/Card -->
+    <section class="card space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-bold text-[#343434]">
+          Registrar nuevo movimiento
+        </h2>
+        <div class="inline-flex rounded-[15px] bg-[#F2F1F9] p-1" role="group" aria-label="Tipo de movimiento">
+          <button
+            type="button"
+            class="rounded-[12px] px-4 py-1.5 text-xs font-semibold transition"
+            :class="form.type === 'expense' ? 'bg-[#FF4267] text-white shadow-sm' : 'text-[#6E6E80] hover:text-[#343434]'"
+            @click="form.type = 'expense'"
+          >
+            Gasto
+          </button>
+          <button
+            type="button"
+            class="rounded-[12px] px-4 py-1.5 text-xs font-semibold transition"
+            :class="form.type === 'income' ? 'bg-[#3629B7] text-white shadow-sm' : 'text-[#6E6E80] hover:text-[#343434]'"
+            @click="form.type = 'income'"
+          >
+            Ingreso
+          </button>
+        </div>
+      </div>
+
       <form class="grid gap-4 md:grid-cols-2 lg:grid-cols-6 md:items-end" @submit.prevent="save">
-        <label class="block text-sm font-medium">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Tipo
           <select v-model="form.type" class="form-control mt-2" required>
             <option value="expense">Gasto</option>
@@ -131,7 +175,7 @@ async function remove(id: number) {
           </select>
         </label>
 
-        <label class="block text-sm font-medium">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Categoría
           <select v-model="form.category_id" class="form-control mt-2" required>
             <option value="" disabled>Seleccionar...</option>
@@ -141,7 +185,7 @@ async function remove(id: number) {
           </select>
         </label>
 
-        <label class="block text-sm font-medium">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Importe (MXN)
           <input
             v-model="form.amount"
@@ -149,17 +193,17 @@ async function remove(id: number) {
             step="0.01"
             min="0.01"
             required
-            class="form-control mt-2"
+            class="form-control amount-num mt-2"
             placeholder="0.00"
           >
         </label>
 
-        <label class="block text-sm font-medium">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Fecha
           <input v-model="form.occurred_on" type="date" required class="form-control mt-2">
         </label>
 
-        <label class="block text-sm font-medium lg:col-span-1">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80] lg:col-span-1">
           Descripción
           <input
             v-model="form.description"
@@ -178,40 +222,41 @@ async function remove(id: number) {
       </form>
     </section>
 
+    <!-- Filtros -->
     <section class="card">
-      <div class="mb-3 flex items-center justify-between">
-        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-[#6E6E80]">
           Filtrar movimientos
         </h2>
-        <button type="button" class="text-xs font-semibold text-emerald-600 hover:underline" @click="clearFilters">
+        <button type="button" class="text-xs font-semibold text-[#3629B7] hover:underline" @click="clearFilters">
           Limpiar filtros
         </button>
       </div>
       <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 sm:items-end" @submit.prevent="applyFilters">
-        <label class="block text-xs font-medium text-slate-600">
+        <label class="block text-xs font-medium text-[#6E6E80]">
           Categoría
-          <select v-model="filters.category_id" class="form-control mt-1">
+          <select v-model="filters.category_id" class="form-control mt-1.5">
             <option value="">Todas</option>
             <option v-for="cat in store.categories" :key="cat.id" :value="String(cat.id)">
               {{ cat.name }} ({{ cat.type === 'income' ? 'Ingreso' : 'Gasto' }})
             </option>
           </select>
         </label>
-        <label class="block text-xs font-medium text-slate-600">
+        <label class="block text-xs font-medium text-[#6E6E80]">
           Tipo
-          <select v-model="filters.type" class="form-control mt-1">
+          <select v-model="filters.type" class="form-control mt-1.5">
             <option value="">Todos</option>
             <option value="income">Ingresos</option>
             <option value="expense">Gastos</option>
           </select>
         </label>
-        <label class="block text-xs font-medium text-slate-600">
+        <label class="block text-xs font-medium text-[#6E6E80]">
           Desde fecha
-          <input v-model="filters.from" type="date" class="form-control mt-1">
+          <input v-model="filters.from" type="date" class="form-control mt-1.5">
         </label>
-        <label class="block text-xs font-medium text-slate-600">
+        <label class="block text-xs font-medium text-[#6E6E80]">
           Hasta fecha
-          <input v-model="filters.to" type="date" class="form-control mt-1">
+          <input v-model="filters.to" type="date" class="form-control mt-1.5">
         </label>
         <button type="submit" class="btn-primary">
           Aplicar filtro
@@ -219,11 +264,36 @@ async function remove(id: number) {
       </form>
     </section>
 
+    <!-- Historial y subtotales -->
     <section class="card overflow-hidden p-0">
-      <div class="border-b border-slate-200 p-5">
-        <h2 class="font-bold">
-          Historial de movimientos ({{ store.transactions.length }})
-        </h2>
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#F2F1F9] p-6">
+        <div>
+          <h2 class="text-lg font-bold text-[#343434]">
+            Historial de movimientos ({{ filteredSummary.count }})
+          </h2>
+          <div class="amount-num mt-2 flex flex-wrap gap-2 text-xs">
+            <span class="rounded-full bg-[#ECFBF7] px-3 py-1 font-semibold text-[#0F8F74]">
+              Ingresos: {{ formatCurrency(filteredSummary.income) }}
+            </span>
+            <span class="rounded-full bg-[#FFF0F3] px-3 py-1 font-semibold text-[#FF4267]">
+              Gastos: {{ formatCurrency(filteredSummary.expense) }}
+            </span>
+            <span class="rounded-full bg-[#F2F1F9] px-3 py-1 font-semibold text-[#3629B7]">
+              Neto: {{ formatCurrency(filteredSummary.balance) }}
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn-secondary"
+          :disabled="store.transactions.length === 0"
+          @click="exportCsv"
+        >
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+          </svg>
+          Exportar CSV
+        </button>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full">
@@ -238,28 +308,28 @@ async function remove(id: number) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="tx in store.transactions" :key="tx.id" class="border-t border-slate-100">
-              <td class="table-cell font-mono text-xs text-slate-500">{{ tx.occurred_on }}</td>
-              <td class="table-cell font-medium">{{ tx.category_name }}</td>
-              <td class="table-cell text-slate-600">{{ tx.description }}</td>
+            <tr v-for="tx in store.transactions" :key="tx.id" class="border-t border-[#F2F1F9] transition hover:bg-[#F7F7FC]/70">
+              <td class="table-cell font-mono text-xs text-[#6E6E80]">{{ tx.occurred_on }}</td>
+              <td class="table-cell font-semibold text-[#343434]">{{ tx.category_name }}</td>
+              <td class="table-cell text-[#6E6E80]">{{ tx.description }}</td>
               <td class="table-cell">
                 <span
-                  class="rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                  :class="tx.type === 'income' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"
+                  class="rounded-full px-3 py-1 text-xs font-semibold"
+                  :class="tx.type === 'income' ? 'bg-[#ECFBF7] text-[#0F8F74]' : 'bg-[#FFF0F3] text-[#FF4267]'"
                 >
                   {{ tx.type === 'income' ? 'Ingreso' : 'Gasto' }}
                 </span>
               </td>
               <td
-                class="table-cell text-right font-bold"
-                :class="tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600'"
+                class="table-cell amount-num text-right font-bold"
+                :class="tx.type === 'income' ? 'text-[#3629B7]' : 'text-[#FF4267]'"
               >
                 {{ tx.type === 'income' ? '+' : '-' }}{{ formatCurrency(tx.amount) }}
               </td>
               <td class="table-cell text-right">
                 <button
                   type="button"
-                  class="text-xs font-semibold text-rose-600 hover:underline"
+                  class="rounded-[10px] bg-[#FFF0F3] px-3 py-1.5 text-xs font-semibold text-[#FF4267] transition hover:bg-[#FFE0E7]"
                   @click="remove(tx.id)"
                 >
                   Eliminar
@@ -268,7 +338,7 @@ async function remove(id: number) {
             </tr>
           </tbody>
         </table>
-        <p v-if="store.transactions.length === 0" class="p-5 text-sm text-slate-500">
+        <p v-if="store.transactions.length === 0" class="p-6 text-sm text-[#6E6E80]">
           No se encontraron movimientos con los criterios seleccionados.
         </p>
       </div>

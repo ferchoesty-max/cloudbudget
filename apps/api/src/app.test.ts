@@ -10,6 +10,7 @@ import {
   transactionsToCsv,
 } from '@cloudbudget/shared'
 import { createApp } from './app.js'
+import { hashPassword, signToken, verifyPassword, verifyToken } from './auth.js'
 
 const app = createApp()
 
@@ -96,6 +97,31 @@ describe('CloudBudget API - Salud, CORS, Rate Limit y Seguridad', () => {
     expect(response.status).toBe(400)
     expect(response.body.error.message).toBe('Datos inválidos')
   })
+
+  it('GET /api/transactions rechaza rango de fechas invertido (from > to) con 400', async () => {
+    const response = await request(app)
+      .get('/api/transactions?from=2026-11-20&to=2026-11-05')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Datos inválidos')
+  })
+
+  it('DELETE /api/categories/:id rechaza identificadores no válidos', async () => {
+    const response = await request(app).delete('/api/categories/abc')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Identificador inválido')
+  })
+
+  it('DELETE /api/budgets/:id rechaza identificadores menores o iguales a cero', async () => {
+    const response = await request(app).delete('/api/budgets/0')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Identificador inválido')
+  })
+
+  it('DELETE /api/transactions/:id rechaza identificadores negativos', async () => {
+    const response = await request(app).delete('/api/transactions/-5')
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Identificador inválido')
+  })
 })
 
 describe('CloudBudget Shared - Contratos, Presupuestos y CSV', () => {
@@ -163,5 +189,46 @@ describe('CloudBudget Shared - Contratos, Presupuestos y CSV', () => {
     expect(csv).toBe(
       'fecha,categoria,tipo,importe,descripcion\n2026-11-22,"Comida, café",expense,185.50,"Torta ""especial"""',
     )
+  })
+})
+
+describe('CloudBudget Auth - Hash scrypt, JWT HS256 y endpoints /api/auth', () => {
+  it('hashPassword y verifyPassword validan contraseñas con salt aleatorio', () => {
+    const hashA = hashPassword('CloudBudget2026!')
+    const hashB = hashPassword('CloudBudget2026!')
+    expect(hashA).not.toBe(hashB)
+    expect(verifyPassword('CloudBudget2026!', hashA)).toBe(true)
+    expect(verifyPassword('incorrecta', hashA)).toBe(false)
+    expect(verifyPassword('CloudBudget2026!', null)).toBe(false)
+  })
+
+  it('signToken y verifyToken firman y validan JWT correctamente', () => {
+    const token = signToken({ id: 7, email: 'eladio@cloudbudget.test', full_name: 'Eladio' })
+    const payload = verifyToken(token)
+    expect(payload?.sub).toBe(7)
+    expect(payload?.email).toBe('eladio@cloudbudget.test')
+    expect(verifyToken(`${token}tampered`)).toBeNull()
+  })
+
+  it('POST /api/auth/login rechaza payload inválido con 400', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'no-es-correo', password: '123' })
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Datos inválidos')
+  })
+
+  it('POST /api/auth/register rechaza nombres o contraseñas cortas con 400', async () => {
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send({ full_name: 'E', email: 'eladio@cloudbudget.test', password: '123' })
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toBe('Datos inválidos')
+  })
+
+  it('GET /api/auth/me exige Authorization Bearer token y responde 401 si falta', async () => {
+    const response = await request(app).get('/api/auth/me')
+    expect(response.status).toBe(401)
+    expect(response.body.error.message).toBe('Sesión no iniciada')
   })
 })

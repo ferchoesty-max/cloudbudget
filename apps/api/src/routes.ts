@@ -4,14 +4,23 @@ import {
   budgetSchema,
   categorySchema,
   currentMonth,
+  loginSchema,
   monthQuerySchema,
+  registerSchema,
+  transactionFilterSchema,
   transactionSchema,
 } from '@cloudbudget/shared'
+import { extractBearerToken, hashPassword, signToken, verifyPassword, verifyToken } from './auth.js'
 import { pool } from './db.js'
 
 export const routes = Router()
 
 export function resolveUserId(req: Request): number {
+  const bearer = extractBearerToken(req)
+  if (bearer) {
+    const payload = verifyToken(bearer)
+    if (payload) return payload.sub
+  }
   const raw = req.query.user_id ?? req.headers['x-user-id'] ?? req.body?.user_id ?? 1
   const id = Number(raw)
   return Number.isInteger(id) && id > 0 ? id : 1
@@ -34,8 +43,124 @@ function resolveMonth(raw: unknown): string {
   return parsed.success ? parsed.data : currentMonth()
 }
 
+function optQuery(val: unknown): string | undefined {
+  return typeof val === 'string' && val.trim() !== '' ? val.trim() : undefined
+}
+
+function parseIdParam(raw: string | undefined): number | null {
+  const id = Number(raw)
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
 routes.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'cloudbudget-api' })
+})
+
+routes.post('/auth/register', async (req, res, next) => {
+  const parsed = registerSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json(invalidResponse(parsed.error.issues))
+    return
+  }
+
+  try {
+    const { full_name, email, password } = parsed.data
+    const existing = await pool.query('SELECT id FROM users WHERE LOWER(email) = $1', [email])
+    if ((existing.rowCount ?? 0) > 0) {
+      res.status(409).json({ error: { message: 'Ya existe una cuenta registrada con ese correo' } })
+      return
+    }
+
+    const passwordHash = hashPassword(password)
+    const { rows } = await pool.query<{ id: number; full_name: string; email: string }>(
+      `INSERT INTO users (full_name, email, password_hash)
+       VALUES ($1, $2, $3)
+       RETURNING id, full_name, email`,
+      [full_name, email, passwordHash],
+    )
+    const user = rows[0]
+    if (!user) {
+      res.status(500).json({ error: { message: 'No se pudo crear el usuario' } })
+      return
+    }
+
+    // Categorías iniciales para que el usuario nuevo pueda capturar movimientos de inmediato
+    await pool.query(
+      `INSERT INTO categories (user_id, name, type)
+       VALUES ($1, 'Ingreso general', 'income'),
+              ($1, 'Alimentación', 'expense'),
+              ($1, 'Transporte', 'expense')
+       ON CONFLICT (user_id, name, type) DO NOTHING`,
+      [user.id],
+    )
+
+    const token = signToken(user)
+    res.status(201).json({ data: { token, user } })
+  } catch (error) {
+    next(error)
+  }
+})
+
+routes.post('/auth/login', async (req, res, next) => {
+  const parsed = loginSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json(invalidResponse(parsed.error.issues))
+    return
+  }
+
+  try {
+    const { email, password } = parsed.data
+    const { rows } = await pool.query<{
+      id: number
+      full_name: string
+      email: string
+      password_hash: string | null
+    }>(
+      'SELECT id, full_name, email, password_hash FROM users WHERE LOWER(email) = $1',
+      [email],
+    )
+
+    const record = rows[0]
+    if (!record || !verifyPassword(password, record.password_hash)) {
+      res.status(401).json({ error: { message: 'Correo o contraseña incorrectos' } })
+      return
+    }
+
+    const user = { id: record.id, full_name: record.full_name, email: record.email }
+    const token = signToken(user)
+    res.json({ data: { token, user } })
+  } catch (error) {
+    next(error)
+  }
+})
+
+routes.get('/auth/me', async (req, res, next) => {
+  const token = extractBearerToken(req)
+  if (!token) {
+    res.status(401).json({ error: { message: 'Sesión no iniciada' } })
+    return
+  }
+
+  const payload = verifyToken(token)
+  if (!payload) {
+    res.status(401).json({ error: { message: 'Token inválido o expirado' } })
+    return
+  }
+
+  try {
+    const { rows } = await pool.query<{ id: number; full_name: string; email: string }>(
+      'SELECT id, full_name, email FROM users WHERE id = $1',
+      [payload.sub],
+    )
+    const user = rows[0]
+    if (!user) {
+      res.status(401).json({ error: { message: 'Usuario no encontrado' } })
+      return
+    }
+    res.json({ data: user })
+  } catch (error) {
+    next(error)
+  }
 })
 
 routes.get('/users', async (_req, res) => {
@@ -70,12 +195,44 @@ routes.post('/categories', async (req, res, next) => {
   }
 })
 
+routes.delete('/categories/:id', async (req, res, next) => {
+  const userId = resolveUserId(req)
+  const id = parseIdParam(req.params.id)
+  if (!id) {
+    res.status(400).json({ error: { message: 'Identificador inválido' } })
+    return
+  }
+  try {
+    const result = await pool.query('DELETE FROM categories WHERE id = $1 AND user_id = $2', [id, userId])
+    if (result.rowCount === 0) {
+      res.status(404).json({ error: { message: 'Categoría no encontrada para este usuario' } })
+      return
+    }
+    res.status(204).send()
+  } catch (error) {
+    next(error)
+  }
+})
+
 routes.get('/transactions', async (req, res) => {
   const userId = resolveUserId(req)
-  const categoryId = req.query.category_id ? Number(req.query.category_id) : null
-  const type = typeof req.query.type === 'string' && ['income', 'expense'].includes(req.query.type) ? req.query.type : null
-  const from = typeof req.query.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.from) ? req.query.from : null
-  const to = typeof req.query.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.to) ? req.query.to : null
+  const parsedFilters = transactionFilterSchema.safeParse({
+    category_id: optQuery(req.query.category_id),
+    type: optQuery(req.query.type),
+    from: optQuery(req.query.from),
+    to: optQuery(req.query.to),
+  })
+  if (!parsedFilters.success) {
+    res.status(400).json(invalidResponse(parsedFilters.error.issues))
+    return
+  }
+
+  const {
+    category_id = null,
+    type = null,
+    from = null,
+    to = null,
+  } = parsedFilters.data
 
   const { rows } = await pool.query(
     `SELECT
@@ -95,7 +252,7 @@ routes.get('/transactions', async (req, res) => {
        AND ($4::date IS NULL OR t.occurred_on >= $4::date)
        AND ($5::date IS NULL OR t.occurred_on <= $5::date)
      ORDER BY t.occurred_on DESC, t.id DESC`,
-    [userId, categoryId, type, from, to],
+    [userId, category_id, type, from, to],
   )
   res.json({ data: rows })
 })
@@ -140,8 +297,8 @@ routes.post('/transactions', async (req, res, next) => {
 
 routes.delete('/transactions/:id', async (req, res) => {
   const userId = resolveUserId(req)
-  const id = Number(req.params.id)
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = parseIdParam(req.params.id)
+  if (!id) {
     res.status(400).json({ error: { message: 'Identificador inválido' } })
     return
   }
@@ -222,6 +379,21 @@ routes.post('/budgets', async (req, res, next) => {
   } catch (error) {
     next(error)
   }
+})
+
+routes.delete('/budgets/:id', async (req, res) => {
+  const userId = resolveUserId(req)
+  const id = parseIdParam(req.params.id)
+  if (!id) {
+    res.status(400).json({ error: { message: 'Identificador inválido' } })
+    return
+  }
+  const result = await pool.query('DELETE FROM budgets WHERE id = $1 AND user_id = $2', [id, userId])
+  if (result.rowCount === 0) {
+    res.status(404).json({ error: { message: 'Presupuesto no encontrado para este usuario' } })
+    return
+  }
+  res.status(204).send()
 })
 
 routes.get('/reports/monthly', async (req, res) => {

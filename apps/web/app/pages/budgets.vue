@@ -15,6 +15,17 @@ const expenseCategories = computed(() =>
   store.categories.filter((c) => c.type === 'expense'),
 )
 
+const budgetTotals = computed(() => {
+  const list = store.report?.budgets ?? []
+  const totalLimit = list.reduce((acc, b) => acc + b.limit_amount, 0)
+  const totalSpent = list.reduce((acc, b) => acc + b.spent_amount, 0)
+  return {
+    totalLimit,
+    totalSpent,
+    remaining: totalLimit - totalSpent,
+  }
+})
+
 async function load() {
   errorMessage.value = ''
   try {
@@ -52,35 +63,94 @@ function editBudget(categoryId: number, currentLimit: number) {
   form.limit_amount = String(currentLimit)
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
+
+function clearForm() {
+  form.category_id = ''
+  form.limit_amount = ''
+}
+
+async function removeBudget(budgetId: number, categoryName: string) {
+  if (!confirm(`¿Eliminar el presupuesto de "${categoryName}" (${store.selectedMonth})?`)) return
+  notice.value = ''
+  errorMessage.value = ''
+  try {
+    await api.deleteBudget(store.activeUserId, budgetId)
+    notice.value = 'Presupuesto eliminado.'
+    await store.loadMonthlyReport()
+  } catch (error) {
+    errorMessage.value = readableError(error)
+  }
+}
 </script>
 
 <template>
   <div class="space-y-6">
     <div>
-      <p class="text-sm font-semibold text-emerald-600">
+      <p class="text-xs font-semibold uppercase tracking-wider text-[#3629B7]">
         Planeación · {{ store.selectedMonth }}
       </p>
-      <h1 class="mt-1 text-3xl font-extrabold tracking-tight">
+      <h1 class="mt-1 text-2xl font-bold tracking-tight text-[#343434] sm:text-3xl">
         Presupuestos por categoría
       </h1>
-      <p class="mt-2 text-sm text-slate-500">
+      <p class="mt-1.5 text-sm text-[#6E6E80]">
         Define cuánto planeas gastar como máximo en cada categoría durante el mes seleccionado.
       </p>
     </div>
 
-    <p v-if="errorMessage" role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+    <p v-if="errorMessage" role="alert" class="rounded-[18px] border border-[#FFD6DF] bg-[#FFF0F3] p-4 text-sm font-medium text-[#FF4267]">
       {{ errorMessage }}
     </p>
-    <p v-if="notice" role="status" class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">
+    <p v-if="notice" role="status" class="rounded-[18px] border border-[#C6F4E9] bg-[#ECFBF7] p-4 text-sm font-medium text-[#0F8F74]">
       {{ notice }}
     </p>
 
-    <section class="card">
-      <h2 class="mb-4 text-lg font-bold">
-        Configurar presupuesto para {{ store.selectedMonth }}
-      </h2>
+    <!-- Resumen de planeación mensual -->
+    <section class="grid gap-4 sm:grid-cols-3">
+      <div class="card card-interactive">
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#6E6E80]">
+          Total presupuestado
+        </p>
+        <p class="amount-num mt-2 text-2xl font-bold text-[#3629B7]">
+          {{ formatCurrency(budgetTotals.totalLimit) }}
+        </p>
+      </div>
+      <div class="card card-interactive">
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#6E6E80]">
+          Gastado en rubros
+        </p>
+        <p class="amount-num mt-2 text-2xl font-bold text-[#FF4267]">
+          {{ formatCurrency(budgetTotals.totalSpent) }}
+        </p>
+      </div>
+      <div class="card card-interactive">
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#6E6E80]">
+          Margen restante
+        </p>
+        <p
+          class="amount-num mt-2 text-2xl font-bold"
+          :class="budgetTotals.remaining >= 0 ? 'text-[#0F8F74]' : 'text-[#FF4267]'"
+        >
+          {{ formatCurrency(budgetTotals.remaining) }}
+        </p>
+      </div>
+    </section>
+
+    <section class="card space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-bold text-[#343434]">
+          Configurar presupuesto para {{ store.selectedMonth }}
+        </h2>
+        <button
+          v-if="form.category_id || form.limit_amount"
+          type="button"
+          class="text-xs font-semibold text-[#3629B7] hover:underline"
+          @click="clearForm"
+        >
+          Cancelar ajuste
+        </button>
+      </div>
       <form class="grid gap-4 md:grid-cols-[1fr_220px_auto] md:items-end" @submit.prevent="save">
-        <label class="block text-sm font-medium">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Categoría de gasto
           <select v-model="form.category_id" class="form-control mt-2" required>
             <option value="" disabled>Selecciona una categoría...</option>
@@ -90,7 +160,7 @@ function editBudget(categoryId: number, currentLimit: number) {
           </select>
         </label>
 
-        <label class="block text-sm font-medium">
+        <label class="block text-xs font-semibold uppercase tracking-wide text-[#6E6E80]">
           Tope mensual (MXN)
           <input
             v-model="form.limit_amount"
@@ -98,7 +168,7 @@ function editBudget(categoryId: number, currentLimit: number) {
             step="0.01"
             min="1"
             required
-            class="form-control mt-2"
+            class="form-control amount-num mt-2"
             placeholder="3000.00"
           >
         </label>
@@ -109,55 +179,27 @@ function editBudget(categoryId: number, currentLimit: number) {
       </form>
     </section>
 
-    <section class="card overflow-hidden p-0">
-      <div class="border-b border-slate-200 p-5">
-        <h2 class="font-bold">
+    <section class="card space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-bold text-[#343434]">
           Estado de presupuestos ({{ store.report?.budgets.length ?? 0 }})
         </h2>
+        <span class="rounded-full bg-[#F2F1F9] px-3 py-1 text-xs font-semibold text-[#3629B7]">
+          UPSERT · {{ store.selectedMonth }}
+        </span>
       </div>
-      <div class="overflow-x-auto">
-        <table class="w-full">
-          <thead class="table-head">
-            <tr>
-              <th class="table-cell">Categoría</th>
-              <th class="table-cell text-right">Presupuesto</th>
-              <th class="table-cell text-right">Gastado en {{ store.selectedMonth }}</th>
-              <th class="table-cell text-right">Restante</th>
-              <th class="table-cell text-right">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="b in store.report?.budgets ?? []"
-              :key="b.id"
-              class="border-t border-slate-100"
-            >
-              <td class="table-cell font-semibold">{{ b.category_name }}</td>
-              <td class="table-cell text-right font-medium">{{ formatCurrency(b.limit_amount) }}</td>
-              <td class="table-cell text-right text-rose-600 font-medium">
-                {{ formatCurrency(b.spent_amount) }}
-              </td>
-              <td
-                class="table-cell text-right font-bold"
-                :class="b.remaining_amount >= 0 ? 'text-emerald-600' : 'text-rose-600'"
-              >
-                {{ formatCurrency(b.remaining_amount) }}
-              </td>
-              <td class="table-cell text-right">
-                <button
-                  type="button"
-                  class="text-xs font-semibold text-emerald-600 hover:underline"
-                  @click="editBudget(b.category_id, b.limit_amount)"
-                >
-                  Ajustar tope
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="!store.report?.budgets.length" class="p-5 text-sm text-slate-500">
-          No hay presupuestos configurados para este mes.
-        </p>
+      <p v-if="!store.report?.budgets.length" class="rounded-[18px] bg-[#F7F7FC] p-5 text-sm text-[#6E6E80]">
+        No hay presupuestos configurados para este mes.
+      </p>
+      <div v-else class="space-y-3">
+        <BudgetProgressRow
+          v-for="b in store.report?.budgets ?? []"
+          :key="b.id"
+          :budget="b"
+          :show-actions="true"
+          @edit="editBudget"
+          @delete="removeBudget"
+        />
       </div>
     </section>
   </div>

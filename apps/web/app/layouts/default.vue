@@ -41,7 +41,7 @@ async function onMonthChange() {
 <template>
   <div class="min-h-screen bg-[#F7F7FC] text-[#343434] lg:flex">
     <!-- Sidebar Desktop estilo iBank -->
-    <aside class="hidden bg-gradient-to-b from-[#3629B7] to-[#281C9D] p-6 text-white lg:flex lg:min-h-screen lg:w-72 lg:shrink-0 lg:flex-col lg:justify-between">
+    <aside class="hidden bg-gradient-to-b from-[#3629B7] to-[#281C9D] p-6 text-white lg:flex lg:min-h-screen lg:w-72 lg:shrink-0 lg:flex-col">
       <div>
         <NuxtLink to="/" class="mb-8 flex items-center gap-3.5 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
           <span class="grid h-11 w-11 place-items-center rounded-[14px] bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-xs">
@@ -116,15 +116,6 @@ async function onMonthChange() {
           </NuxtLink>
         </nav>
       </div>
-
-      <div class="rounded-[18px] border border-white/15 bg-white/10 p-4 text-xs leading-relaxed text-white/80">
-        <p class="font-semibold text-white">
-          Proyecto 09 · DICIS UG
-        </p>
-        <p class="mt-1">
-          Nuxt 4 + Pinia + Express 5 + PostgreSQL (NUMERIC 12,2).
-        </p>
-      </div>
     </aside>
 
     <!-- Contenido principal -->
@@ -141,7 +132,7 @@ async function onMonthChange() {
                 Hola, {{ activeUserName }}
               </p>
               <p class="text-xs text-[#6E6E80] sm:text-sm">
-                Control financiero mensual sincronizado en PostgreSQL
+                Control financiero mensual de tus ingresos, gastos y presupuestos
               </p>
             </div>
           </div>

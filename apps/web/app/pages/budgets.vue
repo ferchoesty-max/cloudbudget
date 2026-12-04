@@ -185,7 +185,7 @@ async function removeBudget(budgetId: number, categoryName: string) {
           Estado de presupuestos ({{ store.report?.budgets.length ?? 0 }})
         </h2>
         <span class="rounded-full bg-[#F2F1F9] px-3 py-1 text-xs font-semibold text-[#3629B7]">
-          UPSERT · {{ store.selectedMonth }}
+          {{ store.selectedMonth }}
         </span>
       </div>
       <p v-if="!store.report?.budgets.length" class="rounded-[18px] bg-[#F7F7FC] p-5 text-sm text-[#6E6E80]">
